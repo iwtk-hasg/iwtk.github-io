@@ -1,0 +1,11 @@
+# Dependencies
+node_modules/
+
+# Build output (built automatically by GitHub Actions)
+dist/
+
+# Local env & cache
+.vite/
+*.local
+.DS_Store
+Thumbs.db
