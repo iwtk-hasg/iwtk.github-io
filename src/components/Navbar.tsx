@@ -62,7 +62,7 @@ export const Navbar: React.FC = () => {
       {/* Whisper-quiet borderless live (X, Y, Z) coordinate telemetry in bottom-left */}
       <div
         aria-hidden="true"
-        className="hidden sm:flex fixed left-7 bottom-6 z-40 items-center gap-4 font-mono-tech text-[11px] tracking-[0.16em] text-[#EFE6D8]/42 pointer-events-none select-none tabular-nums"
+        className="hidden sm:flex fixed left-7 bottom-6 z-[90] items-center gap-4 font-mono-tech text-[11px] tracking-[0.16em] text-[#EFE6D8]/48 pointer-events-none select-none tabular-nums"
       >
         <span ref={coordXRef}>X +0.00</span>
         <span ref={coordYRef}>Y +0.12</span>

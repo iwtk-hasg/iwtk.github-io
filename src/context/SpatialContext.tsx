@@ -111,6 +111,11 @@ export interface SceneBridge {
   hyperdrive: boolean;
   discoveredIds: Set<string>;
   pressedKeys: Record<string, number>;
+  lateralTargetX: number;
+  lateralDir: -1 | 0 | 1;
+  detailDepth: number;
+  detailVelocity: number;
+  detailOrbSide: 1 | -1;
   cameraTelemetry: { x: number; y: number; z: number; depth: number; headingDeg: number };
 }
 
@@ -163,6 +168,8 @@ interface SpatialContextValue {
 const SpatialContext = createContext<SpatialContextValue | null>(null);
 
 export const TOTAL_DEPTH = 310;
+export const LEFT_WING_X = -18;
+export const DETAIL_BEAT_STEP = 44;
 
 export const SpatialProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initPreset = SCULPTURE_PRESETS.obsidian;
@@ -190,6 +197,11 @@ export const SpatialProvider: React.FC<{ children: React.ReactNode }> = ({ child
     hyperdrive: false,
     discoveredIds: new Set<string>(),
     pressedKeys: {},
+    lateralTargetX: 0,
+    lateralDir: 0,
+    detailDepth: 0,
+    detailVelocity: 0,
+    detailOrbSide: 1,
     cameraTelemetry: { x: 0, y: 0.15, z: 6.4, depth: 0, headingDeg: 0 },
   });
 
@@ -300,12 +312,23 @@ export const SpatialProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const openStationDetail = useCallback((id: StationId) => {
     const found = SPATIAL_STATIONS.find((s) => s.id === id);
     if (found) {
-      soundEngine.playClick();
+      soundEngine.playPulse();
+      sceneBridge.current.lateralDir = -1;
+      sceneBridge.current.lateralTargetX = LEFT_WING_X;
+      sceneBridge.current.detailDepth = 0;
+      sceneBridge.current.detailVelocity = 0;
+      sceneBridge.current.detailOrbSide = 1;
+      sceneBridge.current.pulseClock = 0;
       setInspectedStation(found);
     }
   }, []);
 
   const closeStationDetail = useCallback(() => {
+    soundEngine.playClick();
+    sceneBridge.current.lateralDir = 0;
+    sceneBridge.current.lateralTargetX = 0;
+    sceneBridge.current.detailDepth = 0;
+    sceneBridge.current.detailVelocity = 0;
     setInspectedStation(null);
   }, []);
 

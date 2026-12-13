@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -204,9 +205,9 @@ export const OriginHeroChamber: React.FC = () => {
           <button
             type="button"
             onClick={() => openStationDetail('origin')}
-            className="h-12 px-3 font-serif-editorial italic text-sm text-[#EFE6D8]/68 hover:text-[#FAF7F2] transition-colors cursor-pointer"
+            className="h-12 px-3 font-serif-editorial italic text-sm text-[#EFE6D8]/75 hover:text-[#FAF7F2] transition-colors cursor-pointer"
           >
-            关于我 →
+            ← 关于我 · 巨幕
           </button>
         </div>
       </div>
@@ -229,6 +230,7 @@ export const CoreLabChamber: React.FC<{ station: SpatialStationMeta }> = ({ stat
     setChromatic,
     triggerShockwave,
     scrollToStation,
+    openStationDetail,
     setCursor,
     resetCursor,
   } = useSpatial();
@@ -392,6 +394,14 @@ export const CoreLabChamber: React.FC<{ station: SpatialStationMeta }> = ({ stat
                 <span>带着它继续穿梭</span>
                 <ArrowDown className="w-4 h-4" />
               </button>
+
+              <button
+                type="button"
+                onClick={() => openStationDetail('lab')}
+                className="font-serif-editorial italic text-sm text-[#EFE6D8]/68 hover:text-[#FAF7F2] transition-colors cursor-pointer"
+              >
+                ← 巨幕详情
+              </button>
               </div>
             </div>
           </div>
@@ -487,11 +497,11 @@ export const SpatialStationChamber: React.FC<StationChamberProps> = ({
               <MagneticButton
                 variant="primary"
                 onClick={() => openStationDetail(station.id)}
-                cursorLabel="OPEN ARCHIVE"
+                cursorLabel="FLY LEFT"
                 className="h-11 px-6 text-sm"
               >
-                <span>{station.conceptImage ? '查看概念图与详情' : '展开完整档案'}</span>
-                <ArrowUpRight className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" />
+                <span>进入巨幕详情</span>
               </MagneticButton>
 
               {station.externalLink ? (
@@ -682,7 +692,7 @@ export const KeyboardPortalChamber: React.FC<{ station: SpatialStationMeta }> = 
                   onClick={() => openStationDetail('keyboard')}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
-                  查看生活与审美档案 →
+                  ← 进入音乐与生活巨幕
                 </button>
                 <button
                   type="button"

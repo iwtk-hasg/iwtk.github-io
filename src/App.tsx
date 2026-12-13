@@ -35,6 +35,9 @@ const SpatialExperience: React.FC = () => {
   } = useSpatial();
 
   const runwayRef = useRef<HTMLDivElement | null>(null);
+  const corridorMainRef = useRef<HTMLElement | null>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+  const lastWingDirRef = useRef<1 | -1>(1);
 
   useEffect(() => {
     const lenis = new Lenis({
@@ -46,6 +49,7 @@ const SpatialExperience: React.FC = () => {
       wheelMultiplier: 0.9,
       touchMultiplier: 1.5,
     });
+    lenisRef.current = lenis;
 
     const syncFromScroll = (scrollY: number, limit: number, velocity: number) => {
       const progress = limit > 0 ? Math.max(0, Math.min(1, scrollY / limit)) : 0;
@@ -72,7 +76,7 @@ const SpatialExperience: React.FC = () => {
         document.documentElement.scrollHeight - window.innerHeight
       );
       const targetY = (targetDepth / TOTAL_DEPTH) * maxScroll;
-      lenis.scrollTo(targetY, { duration: 1.45 });
+      lenis.scrollTo(targetY, { duration: 1.45, force: true });
     });
 
     // Official GSAP ScrollTrigger + Lenis golden synchronization
@@ -127,6 +131,11 @@ const SpatialExperience: React.FC = () => {
       }
 
       const lower = e.key.toLowerCase();
+      // While inside a lateral IMAX Cinema Wing, pause corridor keyboard scroll
+      if (sceneBridge.current.lateralDir !== 0) {
+        return;
+      }
+
       const nearKeyboard = sceneBridge.current.zDepth > 282;
       if (nearKeyboard && KEY_TO_PIANO[lower]) {
         playPianoNote(KEY_TO_PIANO[lower]);
@@ -154,6 +163,7 @@ const SpatialExperience: React.FC = () => {
       window.removeEventListener('scroll', onNativeScroll);
       window.removeEventListener('keydown', onKeyDown);
       lenis.destroy();
+      lenisRef.current = null;
     };
   }, [
     playPianoNote,
@@ -162,6 +172,37 @@ const SpatialExperience: React.FC = () => {
     setActiveStation,
     triggerShockwave,
   ]);
+
+  // Synchronize Main Corridor horizontal slide-out & Lenis lock with 3D Lateral Wing Flight!
+  useEffect(() => {
+    const mainEl = corridorMainRef.current;
+    if (!mainEl) return;
+
+    if (inspectedStation) {
+      const dir = inspectedStation.wingDir;
+      lastWingDirRef.current = dir;
+      lenisRef.current?.stop();
+      gsap.killTweensOf(mainEl);
+      gsap.to(mainEl, {
+        xPercent: -dir * 45,
+        scale: 0.88,
+        autoAlpha: 0,
+        duration: 0.82,
+        ease: 'expo.inOut',
+      });
+    } else {
+      lenisRef.current?.start();
+      gsap.killTweensOf(mainEl);
+      gsap.to(mainEl, {
+        xPercent: 0,
+        scale: 1,
+        autoAlpha: 1,
+        duration: 0.92,
+        delay: 0.14,
+        ease: 'expo.out',
+      });
+    }
+  }, [inspectedStation]);
 
   return (
     <div className="relative bg-[#050508] text-[#F4F5F8]">
@@ -191,8 +232,11 @@ const SpatialExperience: React.FC = () => {
       {/* Subtle 3D Hover Reticle */}
       <DiscoveryOverlay />
 
-      {/* Seven Staggered Alternating 3D Spatial Chambers */}
-      <main className="fixed inset-0 z-10 pointer-events-none">
+      {/* Seven Staggered Alternating 3D Spatial Chambers (slides sideways during IMAX Wing Flight) */}
+      <main
+        ref={corridorMainRef}
+        className="fixed inset-0 z-10 pointer-events-none will-change-transform"
+      >
         {/* 00 Origin (Left) */}
         <DepthZoneLayer
           focusStart={SPATIAL_STATIONS[0].focusStart}

@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { gsap } from '../utils/gsapSetup';
 import { SPATIAL_STATIONS, StationId } from '../data/profile';
 import {
+  DETAIL_BEAT_STEP,
   HoveredWorldTarget,
+  LEFT_WING_X,
   SCULPTURE_PRESETS,
   SculpturePresetId,
   useSpatial,
@@ -146,12 +148,20 @@ function buildSpatialCoordinateAxes(scene: THREE.Scene) {
   const group = new THREE.Group();
   scene.add(group);
 
-  // 1. Longitudinal Z-Axis Spine (-330m .. +12m) with subtle graduated ticks every 5m
-  const zLinePts: number[] = [0, -2.55, 12, 0, -2.55, -330];
-  for (let z = 0; z >= -325; z -= 5) {
+  // 1. Longitudinal Z-Axis Spine (-330m .. +12m) + Twin Left-Wing Spine at X = -18m (-480m .. +12m)
+  const zLinePts: number[] = [
+    0, -2.55, 12, 0, -2.55, -340,
+    LEFT_WING_X, -2.55, 12, LEFT_WING_X, -2.55, -480,
+  ];
+  for (let z = 0; z >= -335; z -= 5) {
     const isMajor = z % 50 === 0;
     const tickW = isMajor ? 0.55 : 0.18;
     zLinePts.push(-tickW, -2.55, z, tickW, -2.55, z);
+  }
+  for (let z = 0; z >= -475; z -= 5) {
+    const isMajor = Math.abs(z) % DETAIL_BEAT_STEP === 0;
+    const tickW = isMajor ? 0.52 : 0.16;
+    zLinePts.push(LEFT_WING_X - tickW, -2.55, z, LEFT_WING_X + tickW, -2.55, z);
   }
   const zAxisGeo = new THREE.BufferGeometry();
   zAxisGeo.setAttribute('position', new THREE.Float32BufferAttribute(zLinePts, 3));
@@ -211,7 +221,17 @@ function buildSpatialCoordinateAxes(scene: THREE.Scene) {
     arrowY.position.set(0, yMax + 0.12, planeZ);
     group.add(arrowY);
 
-    // Floating crisp coordinate labels (+X, -X, +Y, Z coordinate)
+    // Extended Lateral X-Axis Flight Rail connecting Main Corridor (0m) -> Left Wing (-18m)
+    xyPts.push(LEFT_WING_X - 7, -2.55, planeZ, -xHalf - 0.6, -2.55, planeZ);
+    for (let lx = LEFT_WING_X - 6; lx <= -8; lx += 2) {
+      const isWing = lx === LEFT_WING_X;
+      const th = isWing ? 0.34 : 0.11;
+      xyPts.push(lx, -2.55 - th, planeZ, lx, -2.55 + th, planeZ);
+    }
+    // Delicate vertical Left-Wing architectural meridian at X = -18m
+    xyPts.push(LEFT_WING_X, yMin, planeZ, LEFT_WING_X, yMax * 0.92, planeZ);
+
+    // Floating crisp coordinate labels (+X, -X, +Y, Z coordinate, plus Left Wing landmark)
     const lblPosX = createAxisLabelSprite('+X', 'rgba(158, 180, 255, 0.75)');
     lblPosX.position.set(xHalf + 0.55, -2.55, planeZ);
     group.add(lblPosX);
@@ -228,7 +248,18 @@ function buildSpatialCoordinateAxes(scene: THREE.Scene) {
     const lblZ = createAxisLabelSprite(zTag, 'rgba(255, 255, 255, 0.5)');
     lblZ.position.set(0.92, -2.92, planeZ);
     group.add(lblZ);
+
+    const lblWingL = createAxisLabelSprite(`X ${LEFT_WING_X}m`, 'rgba(243, 210, 179, 0.56)');
+    lblWingL.position.set(LEFT_WING_X, -2.96, planeZ);
+    group.add(lblWingL);
   });
+
+  // Additional Left-Wing X/Y beat frames stretching deep along Z (-30m..-460m) for detail scrolling!
+  for (let wz = -22; wz >= -462; wz -= DETAIL_BEAT_STEP) {
+    const planeZ = wz - 3.2;
+    xyPts.push(LEFT_WING_X - 6.2, -2.55, planeZ, LEFT_WING_X + 6.2, -2.55, planeZ);
+    xyPts.push(LEFT_WING_X, yMin, planeZ, LEFT_WING_X, yMax * 0.88, planeZ);
+  }
 
   const xyAxisGeo = new THREE.BufferGeometry();
   xyAxisGeo.setAttribute('position', new THREE.Float32BufferAttribute(xyPts, 3));
@@ -241,15 +272,15 @@ function buildSpatialCoordinateAxes(scene: THREE.Scene) {
   });
   group.add(new THREE.LineSegments(xyAxisGeo, xyAxisMat));
 
-  // 2.5 Architectural Perspective Spatial Coordinate Floor Plane (grounds the entire 310m gallery!)
+  // 2.5 Architectural Perspective Spatial Coordinate Floor Plane spanning Left Wing (-33m) -> Right (+18m) & deep to -480m!
   const gridPts: number[] = [];
   const floorY = -2.55;
-  for (let gx = -15; gx <= 15; gx += 3) {
-    if (gx === 0) continue; // principal Z-spine already drawn
-    gridPts.push(gx, floorY, 12, gx, floorY, -330);
+  for (let gx = -33; gx <= 18; gx += 3) {
+    if (gx === 0 || gx === LEFT_WING_X) continue;
+    gridPts.push(gx, floorY, 12, gx, floorY, -480);
   }
-  for (let gz = 10; gz >= -330; gz -= 10) {
-    gridPts.push(-15, floorY, gz, 15, floorY, gz);
+  for (let gz = 10; gz >= -480; gz -= 10) {
+    gridPts.push(-33, floorY, gz, 18, floorY, gz);
   }
   const gridGeo = new THREE.BufferGeometry();
   gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPts, 3));
@@ -602,13 +633,12 @@ export const SpatialCanvas: React.FC = () => {
       phase: number;
       rotSpeed: number;
     }[] = [];
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 110; i++) {
       const mesh = new THREE.Mesh(shardGeo, shardMat);
-      const side = i % 2 === 0 ? -1 : 1;
-      // Place gently in upper-left, outer periphery, and far midground (never blocking text!)
-      const rx = side * (3.2 + Math.random() * 5.6);
-      const ry = (Math.random() - 0.32) * 5.4;
-      const rz = 4 - (i / 64) * 336 + (Math.random() - 0.5) * 6;
+      // Distribute gracefully across Main Corridor (0m) AND deep Left-Wing Cinema Corridor (-18m)!
+      const rx = -32 + Math.random() * 44;
+      const ry = (Math.random() - 0.32) * 5.8;
+      const rz = 6 - (i / 110) * 490 + (Math.random() - 0.5) * 6;
       const s = 0.45 + Math.random() * 1.15;
       mesh.position.set(rx, ry, rz);
       mesh.scale.set(s * 0.72, s * 1.38, s * 0.72);
@@ -713,9 +743,9 @@ export const SpatialCanvas: React.FC = () => {
     });
 
     // ------------------------------------------------------------------------
-    //  3. LUSH 6,200-STAR DEEP-SPACE FIELD SPANNING 350m
+    //  3. LUSH 7,600-STAR WIDE DEEP-SPACE FIELD SPANNING MAIN CORRIDOR + LEFT WING (-500m)
     // ------------------------------------------------------------------------
-    const PARTICLE_COUNT = 6200;
+    const PARTICLE_COUNT = 7600;
     const pPositions = new Float32Array(PARTICLE_COUNT * 3);
     const pScales = new Float32Array(PARTICLE_COUNT);
     const pPhases = new Float32Array(PARTICLE_COUNT);
@@ -723,11 +753,12 @@ export const SpatialCanvas: React.FC = () => {
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const i3 = i * 3;
+      const centerX = i % 2 === 0 ? 0 : LEFT_WING_X;
       const theta = Math.random() * Math.PI * 2;
-      const radius = 2.6 + Math.pow(Math.random(), 0.72) * 15.5;
-      pPositions[i3] = Math.cos(theta) * radius;
-      pPositions[i3 + 1] = Math.sin(theta) * (radius * 0.72);
-      pPositions[i3 + 2] = 14 - Math.random() * 360;
+      const radius = 2.6 + Math.pow(Math.random(), 0.72) * 19.5;
+      pPositions[i3] = centerX + Math.cos(theta) * radius;
+      pPositions[i3 + 1] = Math.sin(theta) * (radius * 0.58);
+      pPositions[i3 + 2] = 14 - Math.random() * 515;
       pScales[i] = 0.44 + Math.pow(Math.random(), 2.2) * 2.0;
       pPhases[i] = Math.random() * Math.PI * 2;
       pColorMix[i] = Math.random();
@@ -856,6 +887,7 @@ export const SpatialCanvas: React.FC = () => {
     const orbScaleSpring = new SpringValue(1.14);
     const orbBankSpring = new SpringValue(0);
     const depthSpring = new SpringValue(0);
+    const detailDepthSpring = new SpringValue(0);
     const pointerXSpring = new SpringValue(0);
     const pointerYSpring = new SpringValue(0);
 
@@ -873,6 +905,39 @@ export const SpatialCanvas: React.FC = () => {
       spinBoost: 0,
       fovPunch: 0,
       ringBurst: 0,
+    };
+
+    // GSAP Lateral X-Axis Wing Flight Proxy (0m Main Corridor <-> ±16m IMAX Cinema Wings!)
+    const lateralFx = {
+      x: 0,
+      roll: 0,
+      fov: 0,
+    };
+    let activeLateralTargetX = sceneBridge.current.lateralTargetX;
+
+    const triggerLateralWingFlight = (targetX: number) => {
+      const delta = targetX - lateralFx.x;
+      const bankSign = Math.sign(delta) || 1;
+      gsap.killTweensOf(lateralFx);
+      gsap.to(lateralFx, {
+        x: targetX,
+        duration: 1.12,
+        ease: 'expo.inOut',
+      });
+      gsap
+        .timeline()
+        .to(lateralFx, {
+          roll: -bankSign * 0.048,
+          fov: 7.2,
+          duration: 0.4,
+          ease: 'power2.out',
+        })
+        .to(lateralFx, {
+          roll: 0,
+          fov: 0,
+          duration: 0.78,
+          ease: 'power3.out',
+        });
     };
 
     const fireGsapMorphImpulse = () => {
@@ -932,6 +997,11 @@ export const SpatialCanvas: React.FC = () => {
       }
       prevPulseClock = bridge.pulseClock;
 
+      if (bridge.lateralTargetX !== activeLateralTargetX) {
+        activeLateralTargetX = bridge.lateralTargetX;
+        triggerLateralWingFlight(activeLateralTargetX);
+      }
+
       if (bridge.pulseClock >= 0) {
         bridge.pulseClock += dt * 1.1;
         if (bridge.pulseClock > 3.8) bridge.pulseClock = -10;
@@ -940,7 +1010,11 @@ export const SpatialCanvas: React.FC = () => {
       const spX = pointerXSpring.step(bridge.pointerX, dt, 26, 9.5);
       const spY = pointerYSpring.step(bridge.pointerY, dt, 26, 9.5);
       const smoothDepth = depthSpring.step(bridge.zDepth, dt, 34, 11.2);
-      smoothVelocity += (bridge.scrollVelocity - smoothVelocity) * Math.min(1, dt * 7.0);
+      const smoothDetailDepth = detailDepthSpring.step(bridge.detailDepth, dt, 30, 10.6);
+      const effectiveDepth = smoothDepth + smoothDetailDepth;
+      const activeVelocity =
+        bridge.lateralDir !== 0 ? bridge.detailVelocity : bridge.scrollVelocity;
+      smoothVelocity += (activeVelocity - smoothVelocity) * Math.min(1, dt * 7.0);
 
       bridge.dragYaw += bridge.dragVelYaw;
       bridge.dragPitch = Math.max(-0.85, Math.min(0.85, bridge.dragPitch + bridge.dragVelPitch));
@@ -948,28 +1022,33 @@ export const SpatialCanvas: React.FC = () => {
       bridge.dragVelPitch *= 0.92;
       if (!bridge.isDragging3D) bridge.dragPitch *= 0.985;
 
-      const camBaseZ = 6.35 - smoothDepth;
-      const swayX = Math.sin(smoothDepth * 0.028) * 0.22;
-      const swayY = Math.cos(smoothDepth * 0.022) * 0.1;
+      const camBaseZ = 6.35 - effectiveDepth;
+      const swayX = Math.sin(effectiveDepth * 0.028) * 0.22;
+      const swayY = Math.cos(effectiveDepth * 0.022) * 0.1;
 
       camSpring.step(swayX + spX * 0.62, swayY + spY * 0.38, camBaseZ, dt, 28, 10.5);
       camSpring.applyTo(camera.position);
+      camera.position.x += lateralFx.x;
 
       const speedWarp = Math.min(Math.abs(smoothVelocity) * 0.11, 5.5);
-      const targetFov = 48 + speedWarp + gsapFx.fovPunch;
+      const targetFov = 48 + speedWarp + gsapFx.fovPunch + lateralFx.fov;
       if (Math.abs(camera.fov - targetFov) > 0.04) {
         camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.5);
         camera.updateProjectionMatrix();
       }
 
-      lookAtPoint.set(swayX * 0.4 + spX * 0.72, swayY * 0.4 + spY * 0.42, camera.position.z - 14);
+      lookAtPoint.set(
+        swayX * 0.4 + spX * 0.72 + lateralFx.x,
+        swayY * 0.4 + spY * 0.42,
+        camera.position.z - 14
+      );
       camera.lookAt(lookAtPoint);
-      camera.rotation.z = -spX * 0.014;
+      camera.rotation.z = -spX * 0.014 + lateralFx.roll;
 
       // Keep subtle local crosshair X/Y axes & warm atmospheric aura gliding cleanly ahead of camera
-      spatialAxes.dynamicGroup.position.set(0, 0, camera.position.z - 12);
+      spatialAxes.dynamicGroup.position.set(lateralFx.x, 0, camera.position.z - 12);
       ambientAuraSprite.position.set(
-        -3.8 + spX * 0.65,
+        lateralFx.x - 3.8 + spX * 0.65,
         2.1 + Math.sin(simTime * 0.28) * 0.35 + spY * 0.4,
         camera.position.z - 16.5
       );
@@ -980,7 +1059,7 @@ export const SpatialCanvas: React.FC = () => {
       bridge.cameraTelemetry.x = camera.position.x;
       bridge.cameraTelemetry.y = camera.position.y;
       bridge.cameraTelemetry.z = camera.position.z;
-      bridge.cameraTelemetry.depth = smoothDepth;
+      bridge.cameraTelemetry.depth = effectiveDepth;
 
       const pCfg = SCULPTURE_PRESETS[activePreset];
       targetColorA.set(pCfg.colorA);
@@ -1005,21 +1084,40 @@ export const SpatialCanvas: React.FC = () => {
       const floatY = Math.sin(simTime * 0.78) * 0.1 + Math.sin(simTime * 0.41 + 1.3) * 0.045;
       const velocityLagZ = Math.max(-0.9, Math.min(1.1, smoothVelocity * 0.022));
 
-      const orbX = orbXSpring.step(orbGoal.x + floatX + spX * 0.16, dt, 22, 8.6);
-      const orbY = orbYSpring.step(orbGoal.y + floatY + spY * 0.12, dt, 22, 8.6);
+      // Inside the Left-Wing Detail Corridor, the Companion 3D Orb stays anchored relative to
+      // lateralFx.x (zero lag off-edge during 18m lateral flight!) AND weaves Left <-> Right
+      // along a continuous cosine S-curve opposite each giant-screen beat as you scroll down!
+      const wingRatio = Math.min(1, Math.abs(lateralFx.x) / Math.abs(LEFT_WING_X));
+      const beatPhase = (smoothDetailDepth / DETAIL_BEAT_STEP) * Math.PI;
+      const wingOrbOffsetX = isMobile ? 0 : Math.cos(beatPhase) * 2.05;
+      const wingOrbY = 0.08 + Math.sin(beatPhase * 0.5) * 0.14;
+      const wingOrbZAhead = isMobile ? 7.6 : 6.35;
+      const wingOrbScale = isMobile ? 0.78 : 1.06;
+
+      const targetOrbOffsetX = orbGoal.x + (wingOrbOffsetX - orbGoal.x) * wingRatio;
+      const targetOrbY = orbGoal.y + (wingOrbY - orbGoal.y) * wingRatio;
+      const targetOrbZAhead = orbGoal.zAhead + (wingOrbZAhead - orbGoal.zAhead) * wingRatio;
+      const targetOrbScale = orbGoal.scale + (wingOrbScale - orbGoal.scale) * wingRatio;
+
+      const orbOffsetX = orbXSpring.step(targetOrbOffsetX + floatX + spX * 0.16, dt, 22, 8.6);
+      const orbY = orbYSpring.step(targetOrbY + floatY + spY * 0.12, dt, 22, 8.6);
       const orbZAhead = Math.max(
         5.5,
-        orbZAheadSpring.step(orbGoal.zAhead - velocityLagZ, dt, 24, 9.2)
+        orbZAheadSpring.step(targetOrbZAhead - velocityLagZ, dt, 24, 9.2)
       );
-      companionOrbGroup.position.set(orbX, orbY, camera.position.z - orbZAhead);
+      companionOrbGroup.position.set(
+        lateralFx.x + orbOffsetX,
+        orbY,
+        camera.position.z - orbZAhead
+      );
 
-      const orbScale = orbScaleSpring.step(orbGoal.scale, dt, 22, 8.2);
+      const orbScale = orbScaleSpring.step(targetOrbScale, dt, 22, 8.2);
       companionOrbGroup.scale.setScalar(Math.max(0.1, orbScale * (1 + gsapFx.scaleBoost)));
 
       const targetBank = Math.max(-0.26, Math.min(0.26, -orbXSpring.velocity * 0.065));
       companionOrbGroup.rotation.z = orbBankSpring.step(targetBank, dt, 18, 7.8);
 
-      const scrollSpin = smoothDepth * 0.045;
+      const scrollSpin = effectiveDepth * 0.045;
       orbCoreMesh.rotation.y =
         simTime * 0.2 +
         Math.sin(simTime * 0.35) * 0.14 +
@@ -1195,6 +1293,7 @@ export const SpatialCanvas: React.FC = () => {
     return () => {
       cancelAnimationFrame(rafId);
       gsap.killTweensOf(gsapFx);
+      gsap.killTweensOf(lateralFx);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
